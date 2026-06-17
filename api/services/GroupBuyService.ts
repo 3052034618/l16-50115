@@ -33,14 +33,14 @@ export const GroupBuyService = {
   },
 
   getGroupBuyOrders(id: string): Order[] {
-    return mockStore.orders.filter(o => o.groupBuyId === id)
+    return mockStore.orders.filter(o => o.groupBuyId === id && (o.status === 'paid' || o.status === 'picked'))
   },
 
   getGroupBuySummary(id: string): GroupBuySummary | undefined {
     const groupBuy = mockStore.groupBuys.find(g => g.id === id)
     if (!groupBuy) return undefined
 
-    const orders = mockStore.orders.filter(o => o.groupBuyId === id)
+    const orders = mockStore.orders.filter(o => o.groupBuyId === id && (o.status === 'paid' || o.status === 'picked'))
     const itemMap = new Map<string, {
       productId: string
       productName: string

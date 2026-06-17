@@ -14,15 +14,16 @@ interface AppState {
   currentUser: User | null;
   currentRole: UserRole | null;
   currentGroupBuy: GroupBuy | null;
+  activeGroupBuyId: string | null;
   cart: CartItem[];
-  cartProducts: Product[];
   userOrders: Order[];
 
   setCurrentUser: (user: User | null) => void;
   setCurrentRole: (role: UserRole) => void;
   setCurrentGroupBuy: (gb: GroupBuy | null) => void;
+  setActiveGroupBuyId: (id: string | null) => void;
 
-  addToCart: (productId: string, qty?: number, minOrderQty?: number) => void;
+  addToCart: (product: Product, groupBuyId: string, qty?: number) => void;
   removeFromCart: (productId: string) => void;
   updateCartQty: (productId: string, qty: number) => void;
   updateCartQuantity: (productId: string, qty: number) => void;
@@ -32,7 +33,6 @@ interface AppState {
   getCartItem: (productId: string) => CartItem | undefined;
   getCartTotalCount: () => number;
   getCartTotalAmount: () => number;
-  setCartProducts: (products: Product[]) => void;
   setUserOrders: (orders: Order[]) => void;
 }
 
@@ -42,8 +42,8 @@ export const useAppStore = create<AppState>()(
       currentUser: defaultUser,
       currentRole: defaultUser.role,
       currentGroupBuy: null,
+      activeGroupBuyId: null,
       cart: [],
-      cartProducts: [],
       userOrders: [],
 
       setCurrentUser: (user) => {
@@ -84,15 +84,18 @@ export const useAppStore = create<AppState>()(
       },
 
       setCurrentGroupBuy: (gb) => set({ currentGroupBuy: gb }),
+      setActiveGroupBuyId: (id) => set({ activeGroupBuyId: id }),
 
-      addToCart: (productId, qty = 1, minOrderQty = 1) => {
+      addToCart: (product, groupBuyId, qty = 1) => {
         const { cart } = get();
-        const exist = cart.find((i) => i.productId === productId);
+        const exist = cart.find(
+          (i) => i.productId === product.id && i.groupBuyId === groupBuyId,
+        );
         if (exist) {
           set({
             cart: cart.map((i) =>
-              i.productId === productId
-                ? { ...i, quantity: i.quantity + qty }
+              i.productId === product.id && i.groupBuyId === groupBuyId
+                ? { ...i, quantity: Math.max(i.quantity + qty, product.minOrderQty) }
                 : i,
             ),
           });
@@ -100,7 +103,15 @@ export const useAppStore = create<AppState>()(
           set({
             cart: [
               ...cart,
-              { productId, quantity: Math.max(qty, minOrderQty) },
+              {
+                productId: product.id,
+                quantity: Math.max(qty, product.minOrderQty),
+                unitPrice: product.groupPrice,
+                productName: product.name,
+                productImage: product.image,
+                groupBuyId,
+                unit: product.unit,
+              },
             ],
           });
         }
@@ -113,6 +124,8 @@ export const useAppStore = create<AppState>()(
       },
 
       updateCartQty: (productId, qty) => {
+        const item = get().cart.find((i) => i.productId === productId);
+        if (!item) return;
         if (qty <= 0) {
           get().removeFromCart(productId);
           return;
@@ -147,14 +160,13 @@ export const useAppStore = create<AppState>()(
       },
 
       getCartTotalAmount: () => {
-        const { cart, cartProducts } = get();
-        return cart.reduce((sum, item) => {
-          const product = cartProducts.find((p) => p.id === item.productId);
-          return sum + (product ? product.groupPrice * item.quantity : 0);
-        }, 0);
+        const { cart } = get();
+        return cart.reduce(
+          (sum, item) => sum + Number((item.unitPrice * item.quantity).toFixed(2)),
+          0,
+        );
       },
 
-      setCartProducts: (products) => set({ cartProducts: products }),
       setUserOrders: (orders) => set({ userOrders: orders }),
     }),
     {
@@ -163,6 +175,7 @@ export const useAppStore = create<AppState>()(
         currentUser: state.currentUser,
         currentRole: state.currentRole,
         cart: state.cart,
+        activeGroupBuyId: state.activeGroupBuyId,
       }),
     },
   ),

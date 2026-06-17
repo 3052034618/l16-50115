@@ -86,6 +86,7 @@ export interface Order {
   items: OrderItem[];
   totalAmount: number;
   status: OrderStatus;
+  previousStatus?: OrderStatus;
   pickupCode: string;
   pickedAt?: string;
   paidAt: string;
@@ -186,4 +187,9 @@ export interface FinanceOverview {
 export interface CartItem {
   productId: string;
   quantity: number;
+  unitPrice: number;
+  productName: string;
+  productImage: string;
+  groupBuyId: string;
+  unit: string;
 }

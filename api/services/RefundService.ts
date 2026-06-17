@@ -29,6 +29,7 @@ export const RefundService = {
 
     const order = mockStore.orders.find(o => o.id === data.orderId)
     if (order) {
+      order.previousStatus = order.status
       order.status = 'refunding'
     }
 
@@ -67,7 +68,13 @@ export const RefundService = {
 
     const order = mockStore.orders.find(o => o.id === refund.orderId)
     if (order && order.status === 'refunding') {
-      order.status = 'picked'
+      if (order.previousStatus) {
+        order.status = order.previousStatus
+      } else if (order.pickedAt) {
+        order.status = 'picked'
+      } else {
+        order.status = 'paid'
+      }
     }
 
     return refund

@@ -76,13 +76,13 @@ export const AnalyticsService = {
       .map(([productId, stat]) => {
         let repurchaseUsers = 0
         let totalUsers = 0
-        for (const [, productSet] of userOrderMap) {
+        for (const [userId, productSet] of userOrderMap) {
           if (productSet.has(productId)) {
             totalUsers++
-            const userOrders = paidOrders.filter(o =>
-              o.items.some(i => i.productId === productId)
+            const userOrdersForProduct = paidOrders.filter(o =>
+              o.userId === userId && o.items.some(i => i.productId === productId)
             )
-            if (userOrders.length > 1) repurchaseUsers++
+            if (userOrdersForProduct.length > 1) repurchaseUsers++
           }
         }
         const repurchaseRate = totalUsers > 0 ? Math.round((repurchaseUsers / totalUsers) * 100) / 100 : 0
@@ -117,13 +117,13 @@ export const AnalyticsService = {
       .map(([productId, stat]) => {
         let repurchaseUsers = 0
         let totalUsers = 0
-        for (const [, productSet] of userOrderMap) {
+        for (const [userId, productSet] of userOrderMap) {
           if (productSet.has(productId)) {
             totalUsers++
-            const userOrders = paidOrders.filter(o =>
-              o.items.some(i => i.productId === productId)
+            const userOrdersForProduct = paidOrders.filter(o =>
+              o.userId === userId && o.items.some(i => i.productId === productId)
             )
-            if (userOrders.length > 1) repurchaseUsers++
+            if (userOrdersForProduct.length > 1) repurchaseUsers++
           }
         }
         const repurchaseRate = totalUsers > 0 ? Math.round((repurchaseUsers / totalUsers) * 100) / 100 : 0

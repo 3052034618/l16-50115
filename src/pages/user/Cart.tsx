@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   Plus,
@@ -18,10 +18,9 @@ import { api } from '@/lib/apiClient';
 
 interface CartRowProps {
   item: CartItemType;
-  product: Product;
 }
 
-function CartRow({ item, product }: CartRowProps) {
+function CartRow({ item }: CartRowProps) {
   const updateCartQuantity = useAppStore((s) => s.updateCartQuantity);
   const removeFromCart = useAppStore((s) => s.removeFromCart);
 
@@ -29,35 +28,35 @@ function CartRow({ item, product }: CartRowProps) {
     <div className="flex gap-3 p-3 bg-white rounded-2xl border border-warm-100 shadow-soft">
       <div className="w-20 h-20 rounded-xl overflow-hidden flex-shrink-0 bg-warm-50">
         <img
-          src={product.image}
-          alt={product.name}
+          src={item.productImage}
+          alt={item.productName}
           className="w-full h-full object-cover"
         />
       </div>
       <div className="flex-1 min-w-0 flex flex-col">
         <h3 className="text-sm font-semibold text-warm-900 line-clamp-2 leading-snug mb-1">
-          {product.name}
+          {item.productName}
         </h3>
         <div className="mb-auto">
-          <span className="text-[11px] text-warm-500">{product.category}</span>
+          <span className="text-[11px] text-warm-500">{' '}</span>
         </div>
         <div className="flex items-center justify-between">
           <div className="flex items-baseline gap-1">
             <span className="text-base font-black text-primary-500">
-              {formatMoney(product.groupPrice)}
+              {formatMoney(item.unitPrice)}
             </span>
-            <span className="text-[10px] text-warm-400">/{product.unit}</span>
+            <span className="text-[10px] text-warm-400">/{item.unit}</span>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={() => {
-                if (item.quantity <= product.minOrderQty) {
-                  if (confirm(`至少购买 ${product.minOrderQty}${product.unit}，是否移除？`)) {
-                    removeFromCart(product.id);
+                if (item.quantity <= 1) {
+                  if (confirm('是否移除该商品？')) {
+                    removeFromCart(item.productId);
                   }
                   return;
                 }
-                updateCartQuantity(product.id, item.quantity - 1);
+                updateCartQuantity(item.productId, item.quantity - 1);
               }}
               className="w-7 h-7 rounded-full bg-warm-100 flex items-center justify-center text-warm-700 hover:bg-warm-200 active:scale-95 transition-all"
             >
@@ -67,7 +66,7 @@ function CartRow({ item, product }: CartRowProps) {
               {item.quantity}
             </span>
             <button
-              onClick={() => updateCartQuantity(product.id, item.quantity + 1)}
+              onClick={() => updateCartQuantity(item.productId, item.quantity + 1)}
               className="w-7 h-7 rounded-full bg-primary-500 flex items-center justify-center text-white shadow-soft hover:bg-primary-600 active:scale-95 transition-all"
             >
               <Plus size={14} strokeWidth={3} />
@@ -76,10 +75,10 @@ function CartRow({ item, product }: CartRowProps) {
         </div>
         <div className="flex items-center justify-between mt-1.5 pt-1.5 border-t border-warm-50">
           <div className="text-[11px] text-warm-500">
-            小计 <span className="text-warm-700 font-semibold">{formatMoney(Number((product.groupPrice * item.quantity).toFixed(2)))}</span>
+            小计 <span className="text-warm-700 font-semibold">{formatMoney(Number((item.unitPrice * item.quantity).toFixed(2)))}</span>
           </div>
           <button
-            onClick={() => removeFromCart(product.id)}
+            onClick={() => removeFromCart(item.productId)}
             className="text-[11px] text-warm-400 hover:text-red-500 flex items-center gap-0.5 transition-colors"
           >
             <Trash2 size={12} />
@@ -93,36 +92,31 @@ function CartRow({ item, product }: CartRowProps) {
 
 export default function Cart() {
   const navigate = useNavigate();
-  const { groupId = 'gb1' } = useParams<{ groupId?: string }>();
   const cart = useAppStore((s) => s.cart);
-  const cartProducts = useAppStore((s) => s.cartProducts);
   const getCartTotalCount = useAppStore((s) => s.getCartTotalCount);
   const getCartTotalAmount = useAppStore((s) => s.getCartTotalAmount);
   const clearCart = useAppStore((s) => s.clearCart);
   const currentUser = useAppStore((s) => s.currentUser);
   const setUserOrders = useAppStore((s) => s.setUserOrders);
-  const [products, setProducts] = useState<Product[]>(cartProducts);
+  const activeGroupBuyId = useAppStore((s) => s.activeGroupBuyId);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (cartProducts.length === 0 && cart.length > 0) {
-      api.products.list().then((prods) => {
-        setProducts(prods);
-      });
-    } else {
-      setProducts(cartProducts);
-    }
-  }, [cartProducts, cart.length]);
 
   const totalCount = getCartTotalCount();
   const totalAmount = getCartTotalAmount();
 
-  const enrichedItems = cart
-    .map((item) => {
-      const product = products.find((p) => p.id === item.productId);
-      return product ? { item, product } : null;
-    })
-    .filter(Boolean) as { item: CartItemType; product: Product }[];
+  const effectiveGroupId = cart[0]?.groupBuyId || activeGroupBuyId || 'gb1';
+
+  const enrichedItems = cart.map((item) => ({
+    item,
+    product: {
+      id: item.productId,
+      name: item.productName,
+      image: item.productImage,
+      groupPrice: item.unitPrice,
+      unit: item.unit,
+      minOrderQty: 1,
+    } as Product,
+  }));
 
   const handleSubmitOrder = async () => {
     if (enrichedItems.length === 0 || !currentUser) return;
@@ -138,7 +132,7 @@ export default function Cart() {
         unit: product.unit,
       }));
       const newOrder = await api.orders.create({
-        groupBuyId: groupId,
+        groupBuyId: effectiveGroupId,
         userId: currentUser.id,
         userName: currentUser.name,
         userPhone: currentUser.phone,
@@ -185,7 +179,7 @@ export default function Cart() {
               快去挑选新鲜好物吧～
             </p>
             <button
-              onClick={() => navigate(`/u/${groupId}`)}
+              onClick={() => navigate(`/u/${effectiveGroupId}`)}
               className="px-8 py-3 bg-primary-500 text-white font-semibold rounded-2xl shadow-soft hover:bg-primary-600 active:scale-95 transition-all"
             >
               去逛逛
@@ -193,8 +187,8 @@ export default function Cart() {
           </div>
         ) : (
           <div className="p-3 space-y-3">
-            {enrichedItems.map(({ item, product }) => (
-              <CartRow key={product.id} item={item} product={product} />
+            {enrichedItems.map(({ item }) => (
+              <CartRow key={item.productId} item={item} />
             ))}
           </div>
         )}
@@ -227,7 +221,7 @@ export default function Cart() {
         <div className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[430px] bg-white border-t border-warm-100 z-30">
           <div className="grid grid-cols-4 py-2">
             {[
-              { icon: HomeIcon, label: '首页', active: false, path: `/u/${groupId}` },
+              { icon: HomeIcon, label: '首页', active: false, path: `/u/${effectiveGroupId}` },
               { icon: ClipboardList, label: '订单', active: false, path: '/u/orders' },
               { icon: User, label: '我的', active: false, path: '/u/orders' },
             ].map((it, i) => (

@@ -56,10 +56,11 @@ function TimeDigit({ value, label }: { value: number; label: string }) {
 
 interface ProductCardProps {
   product: Product;
+  groupId: string;
   onOpenDetail: (p: Product) => void;
 }
 
-function ProductCard({ product, onOpenDetail }: ProductCardProps) {
+function ProductCard({ product, groupId, onOpenDetail }: ProductCardProps) {
   const addToCart = useAppStore((s) => s.addToCart);
   const updateCartQuantity = useAppStore((s) => s.updateCartQuantity);
   const getCartItem = useAppStore((s) => s.getCartItem);
@@ -126,7 +127,7 @@ function ProductCard({ product, onOpenDetail }: ProductCardProps) {
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  addToCart(product.id, 1, product.minOrderQty);
+                  addToCart(product, groupId, 1);
                 }}
                 className="w-7 h-7 rounded-full bg-primary-500 flex items-center justify-center text-white shadow-soft hover:bg-primary-600 active:scale-95 transition-all"
               >
@@ -137,7 +138,7 @@ function ProductCard({ product, onOpenDetail }: ProductCardProps) {
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                addToCart(product.id, product.minOrderQty, product.minOrderQty);
+                addToCart(product, groupId, product.minOrderQty);
               }}
               className="w-8 h-8 rounded-full bg-primary-500 flex items-center justify-center text-white shadow-soft hover:bg-primary-600 active:scale-95 transition-all"
             >
@@ -152,10 +153,11 @@ function ProductCard({ product, onOpenDetail }: ProductCardProps) {
 
 interface DetailModalProps {
   product: Product | null;
+  groupId: string;
   onClose: () => void;
 }
 
-function DetailModal({ product, onClose }: DetailModalProps) {
+function DetailModal({ product, groupId, onClose }: DetailModalProps) {
   const addToCart = useAppStore((s) => s.addToCart);
   const updateCartQuantity = useAppStore((s) => s.updateCartQuantity);
   const getCartItem = useAppStore((s) => s.getCartItem);
@@ -257,7 +259,7 @@ function DetailModal({ product, onClose }: DetailModalProps) {
               if (existing) {
                 updateCartQuantity(product.id, qty);
               } else {
-                addToCart(product.id, qty, product.minOrderQty);
+                addToCart(product, groupId, qty);
               }
               onClose();
             }}
@@ -280,7 +282,7 @@ export default function GroupBuyHome() {
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const getCartTotalCount = useAppStore((s) => s.getCartTotalCount);
-  const setCartProducts = useAppStore((s) => s.setCartProducts);
+  const setActiveGroupBuyId = useAppStore((s) => s.setActiveGroupBuyId);
   const currentUser = useAppStore((s) => s.currentUser);
   const cartCount = getCartTotalCount();
 
@@ -293,11 +295,11 @@ export default function GroupBuyHome() {
           apiClient.get<Product[]>('/products'),
         ]);
         setGroupBuy(gb);
+        setActiveGroupBuyId(groupId);
         const gbProducts = prods.filter((p: Product) =>
           gb.productIds?.includes(p.id),
         );
         setProducts(gbProducts.length > 0 ? gbProducts : prods);
-        setCartProducts(gbProducts.length > 0 ? gbProducts : prods);
       } catch (e) {
         console.error(e);
       } finally {
@@ -305,7 +307,7 @@ export default function GroupBuyHome() {
       }
     };
     load();
-  }, [groupId, setCartProducts]);
+  }, [groupId, setActiveGroupBuyId]);
 
   const countdown = useCountdown(groupBuy?.deadline);
 
@@ -418,6 +420,7 @@ export default function GroupBuyHome() {
                 <ProductCard
                   key={product.id}
                   product={product}
+                  groupId={groupId}
                   onOpenDetail={setDetailProduct}
                 />
               ))}
@@ -473,6 +476,7 @@ export default function GroupBuyHome() {
 
         <DetailModal
           product={detailProduct}
+          groupId={groupId}
           onClose={() => setDetailProduct(null)}
         />
       </div>
